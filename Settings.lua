@@ -28,7 +28,7 @@ local MYTHIC_TOGGLES = {
   },
   { -- Group finder: what it shows, and listing your key.
     { header = 'Group rows' },
-    { key = 'lfgClassIcons', label = 'Class icons on group members', sub = 'In place of the role icons; empty slots show the roles missing' },
+    { key = 'lfgClassIcons', label = 'Class icons on members and applicants', sub = 'Members: in place of the role icon. Applicants: before the name' },
     { header = 'Dungeon groups to show', sub = 'Mythic+ groups always show' },
     { key = 'lfgMythic', label = 'Mythic' },
     { key = 'lfgHeroic', label = 'Heroic' },
@@ -177,7 +177,7 @@ local function addToggles(f, page, list, y)
         BL.settings[btn.key] = not BL.settings[btn.key]
         if btn.key == 'lfgCoreOnly' or btn.key:find('^cat') then BL:SyncCategories(btn.key) end
         BL:RefreshSettings(); BL:Refresh()
-        if btn.key == 'keysNameFx' and BL.RefreshLFGRows then BL:RefreshLFGRows() end
+        if (btn.key == 'keysNameFx' or btn.key == 'lfgClassIcons') and BL.RefreshLFGRows then BL:RefreshLFGRows() end
         if (btn.key == 'keysFriends' or btn.key == 'keysNameFx') and FriendsList_Update and FriendsFrame and FriendsFrame:IsShown() then FriendsList_Update() end
         if btn.key:find('^lfg') and BL.RefilterLFG then BL:RefilterLFG() end
         if (btn.key:find('^cat') or btn.key == 'lfgCoreOnly' or btn.key == 'keystoneBar') and BL.RefreshCategories then BL:RefreshCategories() end

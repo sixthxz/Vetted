@@ -17,7 +17,8 @@ people you never want to play with again.
 - **Premade Groups.** Every group shows its leader with their stars and league, the dungeon and the
   key level read from the title, and the class icon of each member. Hover a group to see each
   member's class and role.
-- **Applicants.** Stars, league, score and their best key in that dungeon, on every applicant.
+- **Applicants.** Class icon, stars, league, score and their best key in that dungeon, on every
+  applicant.
 - **Tooltips.** A short summary when you hover someone; hold Shift for their best key in every
   dungeon.
 - **Friends list.** Stars and league on each friend, the summary on hover.

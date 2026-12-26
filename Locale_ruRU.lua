@@ -177,8 +177,8 @@ BL.Locales.ruRU = {
 
   -- Settings: Mythic+, group finder
   ['Group rows'] = 'Строки групп',
-  ['Class icons on group members'] = 'Значки классов у участников групп',
-  ['In place of the role icons; empty slots show the roles missing'] = 'Вместо значков ролей; на пустых местах - недостающие роли',
+  ['Class icons on members and applicants'] = 'Значки классов у участников и кандидатов',
+  ['Members: in place of the role icon. Applicants: before the name'] = 'Участники: вместо значка роли. Кандидаты: перед именем',
   ['Dungeon groups to show'] = 'Какие группы показывать',
   ['Mythic+ groups always show'] = 'Mythic+ видны всегда',
   ['Mythic'] = 'Эпохальный',

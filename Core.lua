@@ -27,7 +27,7 @@ local DEFAULTS = {
   whisperKeys = true, -- keys whispered to you are offered in List My Key
   staleWarn = true, -- warn at login when the Mythic+ data is old
   keysFull = false, -- tooltips: compact summary (Shift for everything) or every detail
-  lfgClassIcons = true, -- Premade Groups: the members' class icons in place of their role icons
+  lfgClassIcons = true, -- Premade Groups: the members' class icons in place of their role icons, and the applicants' before their names
   -- Dungeon groups shown in Premade Groups, by difficulty. Mythic+ always; heroic
   -- and normal start hidden.
   lfgMythic = true,

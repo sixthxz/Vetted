@@ -18,6 +18,13 @@ local APP_STAR = 11 -- star size in applicant rows
 -- Applicant rows: role icons shrink from 18 to 14px and move this much right (Blizzard puts the
 -- first one at x=104); the stars sit at the end of the name column, just before them.
 local ROLE_X, ROLE_TRIM = 104, 18
+-- With class icons on, the icon goes before the name and every column after it moves this much
+-- right; the Invite button gives up the room.
+local CLASS_SIZE, CLASS_SHIFT, INVITE_TRIM = 14, 16, 20
+local function classShift()
+  return BL.settings.lfgClassIcons and CLASS_ICON_TCOORDS and CLASS_SHIFT or 0
+end
+local CLASS_CIRCLES = 'Interface\\TargetingFrame\\UI-Classes-Circles'
 local nameLeft
 
 -- Two systems, as in League of Legends. The league is the season, like the ranked ladder: it
@@ -770,15 +777,15 @@ local function activeDungeon()
 end
 
 -- The Name and Role headers follow the narrower role column.
-local function layoutHeaders(on)
+local function layoutHeaders(on, shift)
   local v = LFGListFrame and LFGListFrame.ApplicationViewer
   local name, role = v and v.NameColumnHeader, v and v.RoleColumnHeader
   if not name or not role then return end
   if not v.blNameW then
-    if not on then return end
+    if not on and shift == 0 then return end
     v.blNameW, v.blRoleW = name:GetWidth(), role:GetWidth()
   end
-  name:SetWidth(v.blNameW + (on and ROLE_TRIM or 0))
+  name:SetWidth(v.blNameW + (on and ROLE_TRIM or 0) + shift)
   role:SetWidth(v.blRoleW - (on and ROLE_TRIM or 0))
   -- A gold star heads the column of stars, at the right end of the Name header.
   if not v.blStarHead then
@@ -791,14 +798,80 @@ local function layoutHeaders(on)
   v.blStarHead:SetShown(on)
 end
 
-local function layoutRoles(member, on)
+-- Applications that are over: Blizzard grays those rows out.
+local LIVE = { applied = true, invited = true, inviteaccepted = true }
+
+-- Moves a region of the row right from where Blizzard put it.
+local function moveRight(region, dx)
+  if not region then return end
+  if not region.blPoint then
+    if dx == 0 then return end
+    region.blPoint = { region:GetPoint(1) }
+  end
+  local point, rel, relPoint, x, y = unpack(region.blPoint, 1, 5)
+  if not point then return end
+  region:ClearAllPoints()
+  region:SetPoint(point, rel or region:GetParent(), relPoint or point, (x or 0) + dx, y or 0)
+end
+
+-- The class icon, before the name: the effects on the name can hide its class color. It has its
+-- own frame, over the effects.
+local function layoutClass(member, shift, appID, class)
+  moveRight(member.Name, shift)
+  moveRight(member.ItemLevel, shift)
+  local coords = shift > 0 and member.Name and class and CLASS_ICON_TCOORDS[class]
+  local holder = member.blClass
+  if not coords then
+    if holder then holder:Hide() end
+    return
+  end
+  if not holder then
+    holder = CreateFrame('Frame', nil, member)
+    holder:SetFrameLevel(member:GetFrameLevel() + 3)
+    holder:SetSize(CLASS_SIZE, CLASS_SIZE)
+    holder:SetPoint('RIGHT', member.Name, 'LEFT', CLASS_SIZE - CLASS_SHIFT, 0)
+    holder.icon = holder:CreateTexture(nil, 'ARTWORK')
+    holder.icon:SetAllPoints()
+    holder.icon:SetTexture(CLASS_CIRCLES)
+    member.blClass = holder
+  end
+  local _, status, pending = C_LFGList.GetApplicantInfo(appID)
+  local over = not pending and not LIVE[status]
+  holder.icon:SetTexCoord(unpack(coords))
+  holder.icon:SetDesaturated(over)
+  holder.icon:SetAlpha(over and 0.5 or 1)
+  holder:Show()
+end
+
+-- A narrower Invite button, never less than its text needs (it is longer in other languages).
+local function layoutInvite(member, shift)
+  local parent = member:GetParent()
+  local button = parent and parent.InviteButton
+  if not button then return end
+  if not button.blWidth then
+    if shift == 0 then return end
+    button.blWidth = button:GetWidth()
+  end
+  local width = button.blWidth
+  if shift > 0 then
+    local text = button.GetTextWidth and button:GetTextWidth() or 0
+    width = math.min(width, math.max(width - INVITE_TRIM, text + 14))
+  end
+  -- The right end stays by the X, also if the button is placed by its left or its center.
+  local point = button.blPoint and button.blPoint[1] or button:GetPoint(1) or 'RIGHT'
+  local lost = button.blWidth - width
+  moveRight(button, point:find('RIGHT') and 0 or point:find('LEFT') and lost or lost / 2)
+  button:SetWidth(width)
+end
+
+local function layoutRoles(member, on, shift)
   for i = 1, 3 do
     local icon = member['RoleIcon' .. i]
     if icon then icon:SetSize(on and 14 or 18, on and 14 or 18) end
   end
   if member.RoleIcon1 then
     member.RoleIcon1:ClearAllPoints()
-    member.RoleIcon1:SetPoint('LEFT', ROLE_X + (on and ROLE_TRIM or 0), 0)
+    member.RoleIcon1:SetPoint('LEFT', ROLE_X + (on and ROLE_TRIM or 0) + shift, 0)
   end
 end
 
@@ -811,25 +884,28 @@ end
 -- Applicants to your group: stars at the end of the name column; the rest is in the hover.
 local function updateApplicant(member, appID, memberIdx)
   local fs = rowLabel(member)
-  local name = C_LFGList.GetApplicantMemberInfo(appID, memberIdx)
+  local name, class = C_LFGList.GetApplicantMemberInfo(appID, memberIdx)
   member.blKeysName = name
   local on = BL.settings.keysLFG and data() and name and true or false
-  layoutHeaders(on)
-  if on ~= member.blKeysOn then layoutRoles(member, on); member.blKeysOn = on end
+  local shift = classShift()
+  layoutHeaders(on, shift)
+  layoutRoles(member, on, shift)
+  layoutClass(member, shift, appID, class)
+  layoutInvite(member, shift)
   if not on then
     fs:Hide(); stopFx(member.blFx)
-    if member.Name then member.Name:SetWidth(nameLeft(member) and (ROLE_X - 4 - nameLeft(member)) or 0) end
+    if member.Name then member.Name:SetWidth(nameLeft(member) and (ROLE_X + shift - 4 - nameLeft(member)) or 0) end
     return
   end
   fs:ClearAllPoints()
-  fs:SetPoint('RIGHT', member, 'LEFT', ROLE_X + ROLE_TRIM - 4, 0)
+  fs:SetPoint('RIGHT', member, 'LEFT', ROLE_X + ROLE_TRIM + shift - 4, 0)
   fs:SetText(BL:KeysRowText(name, APP_STAR))
   fs:Show()
   -- The name keeps what is left before the stars.
   local left = member.Name and nameLeft(member)
   if left then
     local used = fs:GetText() ~= '' and ((fs:GetStringWidth() or 0) + 4) or 0
-    member.Name:SetWidth(math.max(30, ROLE_X + ROLE_TRIM - 4 - used - left))
+    member.Name:SetWidth(math.max(30, ROLE_X + ROLE_TRIM + shift - 4 - used - left))
   end
   setFx(member, member.Name, name)
   if not member.blKeysHover then
@@ -885,7 +961,6 @@ end
 -- Blizzard fills the icons from the right end of the list (Icons[n]) down, tanks first, then
 -- healers, then damage; the members are sorted the same way here. Blizzard sets its role icons
 -- again on every update, so turning this off needs nothing more.
-local CLASS_CIRCLES = 'Interface\\TargetingFrame\\UI-Classes-Circles'
 local ROLE_ORDER = { 'TANK', 'HEALER', 'DAMAGER' }
 local NEEDED = { TANK = 1, HEALER = 1, DAMAGER = 3 }
 local ROLE_ICONS = 'Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES'
