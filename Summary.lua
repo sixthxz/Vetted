@@ -18,8 +18,8 @@ local KEYSTONE_MAP = { [1456] = 197, [1466] = 198, [1501] = 199, [1477] = 200, [
 -- Part of the timer for +3 and for +2. (Out of time is +0: there is a chest too, but the key goes down.)
 local THREE, TWO = 0.6, 0.8
 local ENDS = { [0] = 0, 1 - TWO, 1 - THREE, 1 } -- where +1, +2 and +3 end in the bar of the time left
--- By chests, the colors of the tooltips' "+2" (Keys.lua): out of time red, +1 green, +2 blue, +3 gold.
-local COLORS = { [0] = { 1, 0.42, 0.42 }, { 0.12, 0.9, 0.1 }, { 0.3, 0.65, 1 }, { 1, 0.79, 0.3 } }
+-- By chests, the colors of the tooltips' "+2" (Keys.lua): out of time red, +1 yellow (just in time), +2 blue, +3 green.
+local COLORS = { [0] = { 1, 0.42, 0.42 }, { 1, 0.79, 0.3 }, { 0.3, 0.65, 1 }, { 0.25, 0.92, 0.3 } }
 
 local f              -- the window
 local active         -- the keystone map of the key being played
@@ -157,7 +157,7 @@ local function draw()
     end
   end
   f.time:SetText(('|cff%s%s|r%s'):format(run.inTime and '7dff8f' or 'ff5a5a', clock(run.seconds), run.limit and (' / ' .. clock(run.limit)) or ''))
-  f.gold:SetText((L['Gold: %s']):format('|cffffffff' .. GetCoinTextureString(math.floor(run.gold / 10000) * 10000) .. '|r'))
+  f.gold:SetText((L['Gold: %s']):format('|cffffffff' .. GetCoinTextureString(run.gold) .. '|r'))
   f.power:SetText(run.power > 0 and (L['Artifact power: %s']):format('|cffe5cc80' .. BL.PowerText(run.power) .. '|r') or '')
   local rows = rowsOf(run)
   for i, d in ipairs(rows) do
@@ -170,7 +170,7 @@ local function draw()
       r.text:SetText(d.item.link:gsub('|h%[(.-)%]|h', '|h%1|h') .. (d.item.count > 1 and (' x' .. d.item.count) or ''))
       r.ilvl:SetText(d.item.ilvl or '')
     else
-      r.text:SetText('|cff8a8a96' .. (d.opened and L['No loot'] or L['Has not opened the chest yet']) .. '|r')
+      r.text:SetText('|cff8a8a96' .. (d.opened and L['No loot'] or L['Waiting...']) .. '|r')
       r.ilvl:SetText('')
     end
     r:Show()

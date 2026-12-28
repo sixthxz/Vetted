@@ -383,8 +383,8 @@ function BL:KeysTooltip(tooltip, name, dungeon, mode)
   local full = mode ~= 'line'
   -- Chests rounded the way people say it ("+3 chest player"): the exact average depends on the
   -- groups they get, so the decimals would promise more than they know.
-  -- Colored like item quality: out of time red, +1 green, +2 blue (most people), +3 gold (the stars' gold).
-  local CHEST_COLOR = { [0] = 'ff6b6b', '1ee61a', '4da6ff', 'ffc94d' }
+  -- Colored like item quality: out of time red, +1 yellow (just in time), +2 blue (most people), +3 green.
+  local CHEST_COLOR = { [0] = 'ff6b6b', 'ffc94d', '4da6ff', '40eb4d' }
   local function chestsText(avg)
     local c = math.max(0, math.min(3, math.floor(avg + 0.5)))
     if c == 0 then return ('|cff%s%s|r'):format(CHEST_COLOR[0], L['mostly out of time']) end

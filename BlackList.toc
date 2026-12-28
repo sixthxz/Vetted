@@ -3,7 +3,7 @@
 ## Notes: Mythic+ group finder companion.
 ## Author: sixthxz
 ## X-Discord: web.whatsapp.com
-## Version: 2.0.9
+## Version: 2.0.10
 ## SavedVariables: VettedDB, BlackListDB
 Locale.lua
 Locale_esMX.lua
