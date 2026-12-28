@@ -29,7 +29,10 @@ local function round(owner, r, layer, sub, inset, corners, anchor)
   local o = { parts = {} }
   local function piece(isRound)
     local t = owner:CreateTexture(nil, layer or 'BACKGROUND', nil, sub or 0)
-    t:SetTexture(isRound and circleFor(r) or WHITE)
+    -- The straight pieces use the middle of the circle, all white: with one texture for the whole
+    -- shape, the edges can't show up before the corners while it loads.
+    t:SetTexture(circleFor(r))
+    if not isRound then t:SetTexCoord(0.45, 0.55, 0.45, 0.55) end
     o.parts[#o.parts + 1] = t
     return t
   end
@@ -357,7 +360,7 @@ function BL:Refresh()
         r.name:SetText(e.name); r.name:SetTextColor(classColor(e.class))
         if e.status == 'active' then
           -- The year only when it is another: the entry has the whole date.
-          r.sub:SetText(self:DateText(e.addedAt, true, date('%Y', e.addedAt) == date('%Y')) .. ' · ' .. where(e))
+          r.sub:SetText(self:DateText(e.addedAt, true, date('%Y', e.addedAt) == date('%Y')) .. BL.DOT .. where(e))
           r.left:SetText(self:LeftText(e))
           if e.days == 0 then r.pill.fill:SetColor(0.86, 0.24, 0.24, 0.22); r.left:SetTextColor(1, 0.60, 0.60)
           else r.pill.fill:SetColor(1, 1, 1, 0.07); r.left:SetTextColor(unpack(C.text)) end
@@ -510,7 +513,7 @@ function BL:ShowDetails(e)
   d.avatar:SetPlayer(e.name, e.class)
   d.name:SetText(e.name); d.name:SetTextColor(classColor(e.class))
   if e.status == 'active' then
-    d.info:SetText(e.days == 0 and L['Permanent'] or (self:DurationText(e.days) .. ' · ' .. (e.expiresAt and e.expiresAt <= time() and L['ending'] or (L['%s left']):format(self:LeftText(e)))))
+    d.info:SetText(e.days == 0 and L['Permanent'] or (self:DurationText(e.days) .. BL.DOT .. (e.expiresAt and e.expiresAt <= time() and L['ending'] or (L['%s left']):format(self:LeftText(e)))))
   else
     d.info:SetText((e.endReason == 'released' and L['Released %s · had %s'] or L['Ended %s · had %s']):format(self:DateText(e.endedAt), self:DurationText(e.days)))
   end
@@ -545,7 +548,7 @@ function BL:ShowDetails(e)
       -- ("kicked" on you, if you were removed from the group),
       -- "offline" or "AFK" in gray on whoever was still in the group but not there.
       local class = m.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[m.class]
-      local about = class and m.role and (class .. ' · ' .. L[m.role]) or class or m.role and L[m.role]
+      local about = class and m.role and (class .. BL.DOT .. L[m.role]) or class or m.role and L[m.role]
       local gone = m.you and ctx.youGone ~= 'disbanded' and ctx.youGone or (ctx.leftGroup and m.name:lower() == e.name:lower() and 'left')
       add(hex .. m.name .. '|r' .. (m.you and (' (' .. L['you'] .. ')') or '') .. (about and ('  |cffa3a3ad' .. about .. '|r') or '')
         .. (gone and ('  |cffff4040' .. L[gone] .. '|r') or (m.away and ('  |cff8a8a96' .. L[m.away] .. '|r')) or ''))
@@ -556,7 +559,7 @@ function BL:ShowDetails(e)
     add((L['Offense #%d. Before:']):format(e.offense or 1), C.warn, 11)
     for i, p in ipairs(e.prev) do
       if i > 2 then break end
-      add(('%s · %s · %s'):format(self:DateText(p.addedAt), self:DurationText(p.days or 0), p.where or ''), C.sub)
+      add(('%s' .. BL.DOT .. '%s' .. BL.DOT .. '%s'):format(self:DateText(p.addedAt), self:DurationText(p.days or 0), p.where or ''), C.sub)
     end
     y = y - 6
   end
@@ -675,7 +678,7 @@ function BL:RequestAdd(name, unit, source)
   a.avatar:SetPlayer(full, class)
   a.name:SetText(full); a.name:SetTextColor(classColor(class))
   if a.repeatOffense then
-    a.sub:SetText('|cffffb84d' .. (L['Repeat offender · offense #%d']):format(offense) .. '|r · ' .. (L['last time %s']):format(self:DurationText(old.days)))
+    a.sub:SetText('|cffffb84d' .. (L['Repeat offender · offense #%d']):format(offense) .. '|r' .. BL.DOT .. (L['last time %s']):format(self:DurationText(old.days)))
   else
     a.sub:SetText(L['Add to BlackList'])
   end
@@ -812,9 +815,9 @@ local function buildMinimap()
   b:SetScript('OnDragStop', function(self) self:SetScript('OnUpdate', nil) end)
   b:SetScript('OnEnter', function(self)
     GameTooltip:SetOwner(self, 'ANCHOR_LEFT'); GameTooltip:SetText('Vetted')
-    GameTooltip:AddLine(L['Left-click: open Vetted'], 1, 1, 1)
-    GameTooltip:AddLine(L['Right-click: settings'], 1, 1, 1)
-    GameTooltip:AddLine(L['Drag: move around the minimap'], 0.6, 0.8, 0.9)
+    BL.TipLine(GameTooltip, L['Left-click: open Vetted'], 1, 1, 1)
+    BL.TipLine(GameTooltip, L['Right-click: settings'], 1, 1, 1)
+    BL.TipLine(GameTooltip, L['Drag: move around the minimap'], 0.6, 0.8, 0.9)
     GameTooltip:Show()
   end)
   b:SetScript('OnLeave', function() GameTooltip:Hide() end)
@@ -838,7 +841,7 @@ end
 -- Every texture of ours shown outside this window too (stars on the friends list and in Premade
 -- Groups, class rings, league effects): drawn once, unseen, so they are already loaded when those
 -- lists first open instead of popping in a moment after Blizzard's rows.
-local WARM = { 'star64', 'glow64', 'shine32', 'softline128', 'spark8x32', 'fireflip256', 'circle64', 'diamond32' }
+local WARM = { 'star64', 'glow64', 'shine32', 'softline128', 'spark8x32', 'fireflip256', 'circle8', 'circle32', 'circle64', 'diamond32' }
 local function warmTextures()
   local w = CreateFrame('Frame', nil, UIParent)
   w:SetSize(1, 1); w:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT', 0, 0); w:SetAlpha(0.01)
@@ -848,12 +851,13 @@ local function warmTextures()
   for _, path in ipairs({ 'Interface\\TargetingFrame\\UI-Classes-Circles', 'Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES' }) do
     local t = w:CreateTexture(nil, 'ARTWORK'); t:SetTexture(path); t:SetAllPoints()
   end
-  -- The stars as the lists draw them: a texture inside text, at their sizes.
+  -- The stars as the lists draw them: a texture inside text, at their sizes. Off the screen: the
+  -- game does not make textures inside text transparent, and they would be seen.
   if BL.StarsText then
     local fs = w:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
-    fs:SetPoint('BOTTOMLEFT'); fs:SetText(BL:StarsText(3.5, 14) .. BL:StarsText(3.5, 15) .. BL:StarsText(3.5, 16))
+    fs:SetPoint('TOPRIGHT', UIParent, 'BOTTOMLEFT', -50, -50); fs:SetText(BL:StarsText(3.5, 14) .. BL:StarsText(3.5, 15) .. BL:StarsText(3.5, 16))
   end
-  C_Timer.After(0.5, function() w:Hide() end)
+  -- It stays, one dot no one can see, so the game keeps them loaded.
 end
 
 function BL:Prewarm()

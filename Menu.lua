@@ -12,11 +12,55 @@ local function wrapText(parent, size, color)
   return fs
 end
 
+-- Days each key gives: its level, in any group, and helping (someone Fresh, Casual or Pugger in the
+-- group). As in tools/build_keys.py.
+local ACTIVITY = { { 6, 9, 0, 2 }, { 10, 12, 1, 3 }, { 13, 14, 2, 3 }, { 15, nil, 3, 3 } }
+local function levels(a) return a[2] and (L['+%d to +%d']):format(a[1], a[2]) or (L['+%d and up']):format(a[1]) end
+local function days(n) return BL.Amount(n, '%d day', '%d days') end
+
+local function activityTip(owner)
+  local r = BL:Keys(BL:MyFullName())
+  if not r or not r.days then return end
+  GameTooltip:SetOwner(owner, 'ANCHOR_NONE')
+  GameTooltip:SetText(L['Top 200 activity'])
+  if r.lost > 0 then
+    BL.TipLine(GameTooltip, (L['Points lost by not playing: %d']):format(r.lost), 1, 0.42, 0.42)
+    if not r.number then BL.TipLine(GameTooltip, L['Without them you would be in the Top 200.'], 1, 0.42, 0.42, true) end
+  end
+  BL.TipLine(GameTooltip, L['Each day uses one up, and you can keep 10. With none left you lose 5 points a day, up to 150.'], 0.92, 0.92, 0.95, true)
+  GameTooltip:AddLine(' ')
+  for _, a in ipairs(ACTIVITY) do
+    BL.TipDouble(GameTooltip, levels(a), (L['%s, helping: %s']):format(days(a[3]), days(a[4])), 1, 1, 1, 0.82, 0.82, 0.86)
+  end
+  GameTooltip:AddLine(' ')
+  BL.TipLine(GameTooltip, L['Helping: with someone Fresh, Casual or Pugger in the group.'], 0.92, 0.92, 0.95, true)
+  BL.TipLine(GameTooltip, L['Each key that counts gives back 10 lost points.'], 0.92, 0.92, 0.95, true)
+  GameTooltip:Show()
+  -- Beside the window, not over its text: at its right, or at its left when there is no room.
+  local f = BL.frame
+  local room = (UIParent:GetRight() or 0) - (f:GetRight() or 0) * f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  GameTooltip:ClearAllPoints()
+  if room >= GameTooltip:GetWidth() + 8 then
+    GameTooltip:SetPoint('TOPLEFT', f, 'TOPRIGHT', 8, 0)
+  else
+    GameTooltip:SetPoint('TOPRIGHT', f, 'TOPLEFT', -8, 0)
+  end
+end
+
 local function buildMythic(f)
   local C = BL.COLORS
   local page = CreateFrame('Frame', nil, f); page:SetAllPoints()
   local who = BL.Text(page, 14); who:SetPoint('TOPLEFT', 18, -(HEAD_H + 14))
   page.who = who
+
+  -- The top 200's days of activity, at the right of the name; hovering it says how to fill them.
+  local act = CreateFrame('Frame', nil, page); act:SetSize(170, 20); act:SetPoint('TOPRIGHT', -18, -(HEAD_H + 12))
+  act.text = BL.Text(act, 14, C.text, 'RIGHT'); act.text:SetPoint('RIGHT')
+  act:EnableMouse(true)
+  act:SetScript('OnEnter', function(self) activityTip(self) end)
+  act:SetScript('OnLeave', function() GameTooltip:Hide() end)
+  act:Hide()
+  page.activity = act
 
   -- Your record, drawn by the same code as the hover, in a tooltip without its border.
   local tip = CreateFrame('GameTooltip', 'VettedMyKeysTip', page, 'GameTooltipTemplate')
@@ -139,6 +183,19 @@ DRAW.leagues = function(area)
   end
 end
 
+DRAW.activity = function(area)
+  local function line(y, a, b, c, color)
+    local W = area:GetWidth()
+    local t1 = BL.Text(area, 13, color); t1:SetPoint('TOPLEFT', 40, y); t1:SetText(a)
+    local t2 = BL.Text(area, 13, color, 'CENTER'); t2:SetPoint('TOP', area, 'TOPLEFT', W * 0.5, y); t2:SetText(b)
+    local t3 = BL.Text(area, 13, color, 'RIGHT'); t3:SetPoint('TOPRIGHT', -40, y); t3:SetText(c)
+  end
+  line(-200, L['Key'], L['Any group'], L['Helping'], BL.COLORS.sub)
+  for i, a in ipairs(ACTIVITY) do line(-200 - i * 26, levels(a), days(a[3]), days(a[4]), BL.COLORS.text) end
+  local note = wrapText(area, 12, BL.COLORS.sub); note:SetPoint('TOPLEFT', 40, -340); note:SetWidth(area:GetWidth() - 80)
+  note:SetText(L['Helping: with someone Fresh, Casual or Pugger in the group.'] .. ' ' .. L['Each key that counts gives back 10 lost points.'])
+end
+
 DRAW.stars = function(area)
   local rows = {
     { 5, 'Far more chests than usual' }, { 4, 'More chests than usual' }, { 3, 'The server average' },
@@ -171,13 +228,13 @@ DRAW.listkey = function(area)
   local bar = CreateFrame('Frame', nil, area); bar:SetSize(300, 34); bar:SetPoint('TOP', 0, -190)
   local bg = bar:CreateTexture(nil, 'BACKGROUND'); bg:SetAllPoints()
   if bg.SetAtlas and pcall(bg.SetAtlas, bg, 'groupfinder-button-dungeons') then else bg:SetColorTexture(0.25, 0.16, 0.08, 1) end
-  local label = bar:CreateFontString(nil, 'OVERLAY', 'GameFontNormal'); label:SetPoint('LEFT', 14, 0); label:SetText(L['List My Key'])
+  local label = bar:CreateFontString(nil, 'OVERLAY', 'GameFontNormal'); label:SetPoint('LEFT', 14, 0); BL:OwnFont(label); label:SetText(L['List My Key'])
   local icon = bar:CreateTexture(nil, 'OVERLAY'); icon:SetSize(22, 22); icon:SetPoint('RIGHT', -10, 0)
   icon:SetTexture('Interface\\Icons\\INV_Relics_Hourglass')
   local tip = area:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight'); tip:SetPoint('TOP', bar, 'BOTTOM', 0, -10)
-  tip:SetText((L['List My Key: %s']):format(sampleDungeon() .. ' (14)'))
+  BL:OwnFont(tip); tip:SetText((L['List My Key: %s']):format(sampleDungeon() .. ' (14)'))
   local title = area:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight'); title:SetPoint('TOP', tip, 'BOTTOM', 0, -14)
-  title:SetText((L['Listed as %s, item level %d']):format('|cffffd100+14 HoV|r', 870))
+  BL:OwnFont(title); title:SetText((L['Listed as %s, item level %d']):format('|cffffd100+14 HoV|r', 870))
 end
 
 -- Pills like the duration buttons of the BlackList.
@@ -235,6 +292,8 @@ local GUIDE = {
     'Vetted shows every player\'s Mythic+ record: their league for the season, and stars for how they play now. It also keeps your BlackList.' },
   { 'leagues', 'Score and leagues',
     'Your score adds up your best key in each dungeon this season. It puts you in a league, and from Pumper up your name glows.' },
+  { 'activity', 'Top 200: keep playing',
+    'The Top 200 is for those who keep playing. Each day uses up a day of activity, and keys give you more, up to 10. With none left you lose 5 points a day, up to 150.' },
   { 'stars', 'Stars: Performance',
     'Stars rate your last 40 keys: your chests against what the server usually gets in the same dungeon at the same level.' },
   { 'hover', 'Hover a player',
@@ -290,7 +349,7 @@ local function buildGuideWindow()
   local head = BL.Bar(w, HEAD_H, 14)
   local mark = head:CreateTexture(nil, 'ARTWORK')
   mark:SetTexture('Interface\\AddOns\\' .. ADDON .. '\\Media\\icon64'); mark:SetSize(22, 22); mark:SetPoint('LEFT', 12, 0)
-  local title = BL.Text(head, 16); title:SetPoint('LEFT', mark, 'RIGHT', 8, 0); title:SetText('Vetted · ' .. L['Guide'])
+  local title = BL.Text(head, 16); title:SetPoint('LEFT', mark, 'RIGHT', 8, 0); title:SetText('Vetted' .. BL.DOT .. L['Guide'])
   local close = BL.CloseButton(head, function() w:Hide() end); close:SetPoint('RIGHT', -12, 0)
   w.page = buildGuide(w, function() w:Hide() end)
   BL.guideWindow = w
@@ -312,7 +371,7 @@ local function showArea(area)
     tip:SetOwner(area, 'ANCHOR_NONE')
     tip:ClearAllPoints(); tip:SetPoint('TOP', area, 'TOP', 0, -178)
     tip:ClearLines()
-    tip:AddLine(me())
+    BL.TipLine(tip, me())
     BL:KeysTooltip(tip, sampleName(), sampleDungeon(), 'line')
     tip:Show()
   end
@@ -344,8 +403,18 @@ function BL:RefreshMenuPage(section)
     tip:ClearAllPoints(); tip:SetPoint('TOPLEFT', page, 'TOPLEFT', 8, -(HEAD_H + 30))
     tip:SetMinimumWidth(f:GetWidth() - 28)
     tip:ClearLines()
-    if me and self:Keys(me) then
-      tip:AddLine(me:match('^[^-]+') or me)
+    local rec = me and self:Keys(me)
+    page.activity:SetShown(rec and rec.days and true or false)
+    if rec and rec.days then
+      -- Like a traffic light: green, amber with 3 days or less, red with none.
+      local color = rec.days <= 0 and 'ff5a5a' or rec.days <= 3 and 'ffb84d' or '7dff8f'
+      page.activity.text:SetText((L['Activity: %s']):format('|cff' .. color .. days(math.ceil(rec.days)) .. '|r'))
+    end
+    if self.warming then
+      -- Drawn unseen after login (UI.lua, Prewarm): not the record, its stars would be seen.
+      tip:Hide(); page.none:Hide()
+    elseif rec then
+      BL.TipLine(tip, me:match('^[^-]+') or me)
       self:KeysTooltip(tip, me, nil, nil)
       tip:Show()
       page.none:Hide()

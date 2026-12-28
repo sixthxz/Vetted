@@ -26,6 +26,7 @@ local DEFAULTS = {
   keysNameFx = true, -- league effects on names in Premade Groups
   whisperKeys = true, -- keys whispered to you are offered in List My Key
   staleWarn = true, -- warn at login when the Mythic+ data is old
+  keySummary = true, -- the window at the end of a key
   keysFull = false, -- tooltips: compact summary (Shift for everything) or every detail
   lfgClassIcons = true, -- Premade Groups: the members' class icons in place of their role icons, and the applicants' before their names
   -- Dungeon groups shown in Premade Groups, by difficulty. Mythic+ always; heroic
@@ -316,7 +317,7 @@ function BL:WhereText(ctx)
   if not ctx then return '' end
   local kind = self:BlockType(ctx)
   if kind ~= 'Target' then
-    return ctx.chatChannel and (L[kind] .. ' · ' .. L[ctx.chatChannel]) or L[kind]
+    return ctx.chatChannel and (L[kind] .. BL.DOT .. L[ctx.chatChannel]) or L[kind]
   end
   if ctx.keyLevel and ctx.instance then return ctx.instance .. ' +' .. ctx.keyLevel end
   if ctx.instance then
@@ -352,8 +353,8 @@ function BL:DetailRows(ctx, e)
     { L['Date'], date_ }, { L['Zone'], ctx.instance or ctx.zone or '-' },
     { L['Instance'], ctx.keyLevel and (L['Mythic+ level %d']):format(ctx.keyLevel) or (ctx.instance and ctx.difficulty) or L['Open world'] },
     { L['Affixes'], ctx.affixes and #ctx.affixes > 0 and table.concat(ctx.affixes, ', ') or '-' },
-    { L['Class'], className and (className .. (ctx.role and (' · ' .. L[ctx.role]) or '')) or '-' },
-    { L['Race / level'], ctx.race and (ctx.race .. ' · ' .. level) or '-' },
+    { L['Class'], className and (className .. (ctx.role and (BL.DOT .. L[ctx.role]) or '')) or '-' },
+    { L['Race / level'], ctx.race and (ctx.race .. BL.DOT .. level) or '-' },
     { L['Guild'], ctx.guild or '-' },
   }
 end
@@ -674,6 +675,7 @@ boot:SetScript('OnEvent', function(self, event, arg1)
     if BL.InstallKeys then BL:InstallKeys() end
     if BL.InstallKeystone then BL:InstallKeystone() end
     if BL.InstallUI then BL:InstallUI() end
+    if BL.InstallSummary then BL:InstallSummary() end
   end
 end)
 
@@ -683,6 +685,7 @@ local HELP = {
   { '/vt add [name]', 'add someone to your BlackList (your target without a name)' },
   { '/vt remove <name>', 'take someone off your BlackList' },
   { '/vt key', 'list your keystone in the group finder' },
+  { '/vt loot', 'the summary of your last key' },
   { '/vt guide', 'open the guide' },
   { '/vt config', 'open the settings' },
 }
@@ -721,6 +724,8 @@ local function command(input)
     for _, m in ipairs(l) do print(('   %s %s  %s'):format(m.ch or '', date('%H:%M', m.t or 0), m.msg or '')) end
   elseif cmd == 'key' and BL.ListKeystone then
     BL:ListKeystone()
+  elseif cmd == 'loot' and BL.ShowKeySummary then
+    BL:ShowKeySummary()
   elseif cmd == 'titles' and BL.TitlesCommand then
     BL:TitlesCommand(rest:lower())
   elseif cmd == 'guide' and BL.LaunchGuide then

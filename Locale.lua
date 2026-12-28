@@ -8,6 +8,7 @@ local current = {}
 local L = setmetatable({}, { __index = function(_, text) return current[text] or text end })
 BL.L = L
 BL.language = 'enUS'
+BL.DOT = ' · '
 
 -- Clients that share a translation.
 local SAME = { esES = 'esMX', ptPT = 'ptBR', enGB = 'enUS' }
@@ -34,6 +35,28 @@ function BL:SetLanguage(choice)
   local code = (choice == 'enUS' or self.Locales[choice]) and choice or clientLanguage()
   self.language, current = code, self.Locales[code] or {}
   self.font = self:FontFor(code)
+  -- Between two texts. The game draws Russian with a font that has no middle dot: it came out as "?".
+  self.DOT = code == 'ruRU' and ' - ' or ' · '
+end
+
+-- Our texts in a font string of the game's: its font may lack this language's letters ("?????").
+function BL:OwnFont(fs)
+  if self:FontFor(self.language) == STANDARD_TEXT_FONT then return end
+  local _, size, flags = fs:GetFont()
+  fs:SetFont(self.font, size or 12, flags or '')
+end
+
+-- Lines of the game's tooltips. When one has Cyrillic letters the game may change to its Cyrillic font
+-- and forget the line's color (it came out white, at random). The color then goes inside the text,
+-- where it stays.
+local function tint(text, r, g, b)
+  if type(text) ~= 'string' or not r or not text:find('[\208-\211][\128-\191]') then return text end
+  local code = ('|cff%02x%02x%02x'):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+  return code .. text:gsub('|r', '|r' .. code) .. '|r'
+end
+function BL.TipLine(tip, text, r, g, b, wrap) tip:AddLine(tint(text, r, g, b), r, g, b, wrap) end
+function BL.TipDouble(tip, left, right, r, g, b, r2, g2, b2)
+  tip:AddDoubleLine(tint(left, r, g, b), tint(right, r2, g2, b2), r, g, b, r2, g2, b2)
 end
 
 function BL:LanguageName(choice)

@@ -296,6 +296,12 @@ local function build()
     b.Label = b:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
     b.Label:SetPoint('LEFT', 14, 0)
   end
+  -- A button puts its own font back when hovered: it gets one with this language's letters.
+  if BL:FontFor(BL.language) ~= STANDARD_TEXT_FONT and b.SetNormalFontObject then
+    local font = CreateFont('VettedKeystoneFont'); font:CopyFontObject('GameFontNormal')
+    local _, size, flags = font:GetFont(); font:SetFont(BL.font, size or 12, flags or '')
+    b:SetNormalFontObject(font); b:SetHighlightFontObject(font); b.Label:SetFontObject(font)
+  end
   b.Label:SetText(L['List My Key'])
   b.key = b:CreateTexture(nil, 'OVERLAY'); b.key:SetSize(22, 22); b.key:SetPoint('RIGHT', -10, 0); b.key:SetTexture(ICON)
   if b.SelectedTexture then b.SelectedTexture:Hide() end

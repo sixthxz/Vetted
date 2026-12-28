@@ -10,7 +10,8 @@ people you never want to play with again.
 
 - **Leagues.** Your score adds up your best key in each dungeon this season and puts you in a
   league: Fresh, Casual (706+), Pugger (1000+), Pumper (1200+), Pusher (1400+) and Top 200. From
-  Pumper up, names glow; Pushers burn and the Top 200 get a legendary forge.
+  Pumper up, names glow; Pushers burn and the Top 200 get a legendary forge. See *How the ranking
+  works* below.
 - **Stars.** One to five stars rate a player's last 40 keys: their chests against what the server
   usually gets in the same dungeon at the same level. Score says how far they got; stars say how
   they play now.
@@ -28,11 +29,83 @@ people you never want to play with again.
 - **Cleaner group finder.** It starts showing Mythic+ and mythic dungeon groups, and Legion raids.
   Bring back heroic and normal dungeon groups, or any other category, in Settings > Mythic+ >
   Group finder.
+- **After a key.** A small window with everyone's loot, your gold and artifact power, the time and
+  the chests. `/vt loot` opens it again; turn it off in Settings.
 - **Languages.** English, Spanish, Portuguese and Russian. It follows your game's language, or choose
   one at the foot of Settings. Group titles and messages to your group are always in English, so
   everyone can read them. It works in clients of any other language too, with its texts in English.
 
 The data comes from Tauri's Mythic+ records and is updated every hour (see *Updates* below).
+
+## How the ranking works
+
+### Score
+
+Your score is the sum of your best key in each dungeon this season:
+
+- In time: `50 + 7.5 × level + 12.5 × the part of the timer left`
+- Out of time: `50 + 7.5 × (level - 1) - 20 × the part over the timer` (0 when 40% over or more)
+
+### The Top 200: keep playing
+
+The Top 200 is for those who keep playing. Each player starts with 10 days of activity, which is
+also the most they can keep. Every day uses one up, and keys, in time or not, give more:
+
+| Key | Any group | Helping |
+|---|---|---|
+| +6 to +9 | 0 | 2 days |
+| +10 to +12 | 1 day | 3 days |
+| +13 and +14 | 2 days | 3 days |
+| +15 and up | 3 days | 3 days |
+
+**Helping** is playing with someone Fresh, Casual or Pugger in the group: it is the quickest way to
+keep your place.
+
+With no days left you lose 5 points a day, up to 150. Each key that counts gives 10 back. Everyone
+sees the same score, with the lost points already taken; on your own Mythic+ page you also see how
+many: `1640 (1700 - 60)`. This only moves places in the Top 200: stars and the other leagues don't change.
+
+### Keys that don't count
+
+Keys of **Court of Stars** and **Black Rook Hold**, **+10 and up**, finished **before 9 November 2026,
+13:35 UTC**, don't count, for anyone. Your next best key in that dungeon counts instead. They still
+count as keys played and as activity.
+
+Server bugs made both easier for every group until they were fixed:
+
+- **Black Rook Hold:** [FS#76920](http://legion-bug.tauriwow.com/index.php?do=details&task_id=76920), the last boss fought as in normal at any key level.
+- **Court of Stars:** [FS#75732](http://legion-bug.tauriwow.com/index.php?do=details&task_id=75732) (Talixae and the mini bosses), [FS#77079](http://legion-bug.tauriwow.com/index.php?do=details&task_id=77079) (Gerenth's
+  health) and [FS#77159](http://legion-bug.tauriwow.com/index.php?do=details&task_id=77159) (skipping the boat ride).
+
+We didn't pick them by the bug reports: we measured every dungeon. This is how much of the timer
+groups used, in points of percentage, against the other dungeons at the same level (minus is
+faster), before and after that date, from the 143,873 keys of the season up to 27 December 2026:
+
+| Dungeon | +10 to +12 before | after | +13 and up before | after |
+|---|---|---|---|---|
+| **Court of Stars** | **-9.8** | +1.0 | **-19.5** | -4.3 |
+| **Black Rook Hold** | **-7.0** | +1.8 | **-16.5** | +1.3 |
+| Darkheart Thicket | -0.7 | +0.5 | -4.2 | -2.4 |
+| Eye of Azshara | +8.5 | +7.9 | +0.5 | +3.0 |
+| Halls of Valor | -6.0 | -6.5 | -7.0 | -4.7 |
+| Maw of Souls | +0.9 | +1.1 | +6.6 | +4.9 |
+| Neltharion's Lair | +1.0 | -1.9 | -0.6 | -3.5 |
+| The Arcway | -8.5 | -6.9 | -0.9 | -0.9 |
+| Vault of the Wardens | +1.2 | +3.5 | +0.2 | +0.9 |
+
+Some dungeons are always a little faster or slower than others. Only these two changed that much when
+the bugs were fixed.
+
+**Looked at and left in:**
+
+- Enslaved enemies that kept the key's damage ([FS#77069](http://legion-bug.tauriwow.com/index.php?do=details&task_id=77069)): the data doesn't say who used it, and
+  in Vault of the Wardens and Darkheart Thicket groups with a Warlock were no faster.
+- The Brewmaster ring that deleted Stagger ([FS#76598](http://legion-bug.tauriwow.com/index.php?do=details&task_id=76598)): Brewmaster groups were faster before the
+  fix, but the data we use doesn't say who wore the ring, and most of those keys would be clean.
+- Court of Stars bugs fixed later ([FS#77365](http://legion-bug.tauriwow.com/index.php?do=details&task_id=77365), [FS#77715](http://legion-bug.tauriwow.com/index.php?do=details&task_id=77715)): the times show no clear change.
+
+The measurement is in [`tools/bugged_keys.py`](tools/bugged_keys.py) and the ranking in
+[`tools/build_keys.py`](tools/build_keys.py).
 
 ## BlackList
 
@@ -126,6 +199,7 @@ Vetted warns you at login when its data is more than two days old.
 | `/vt add [Name-Realm]` | Block someone (no name: your target) |
 | `/vt remove Name-Realm` | Release someone |
 | `/vt key` | List your keystone |
+| `/vt loot` | The summary of your last key |
 | `/vt guide` | Open the guide |
 | `/vt config` | Settings |
 

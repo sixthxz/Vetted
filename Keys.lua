@@ -98,6 +98,10 @@ function BL:Keys(name)
   local tyr, fort = best:match('^([^;]*);(.*)$')
   rec.tyr = parseBest(tyr or best)
   rec.fort = fort and parseBest(fort) or rec.tyr
+  -- Activity, only for the top 200 and those who left it by not playing (see tools/build_keys.py):
+  -- the days they have left and the points they lost. A top 200 score already has them taken.
+  local days10, lost = tostring(type(d.activity) == 'table' and d.activity[key] or ''):match('^(%d+):(%d+)$')
+  if days10 then rec.days, rec.lost = tonumber(days10) / 10, tonumber(lost) end
   cache[key] = rec
   return rec
 end
@@ -124,6 +128,18 @@ function BL:StarsText(stars, size, color)
     end
   end
   return table.concat(out)
+end
+
+-- "1640": the same number for everyone. Only you see, on your own record, the points you lost by not
+-- playing: "1640 (1700 - 60)".
+function BL:ScoreText(r, own)
+  if not (own and r.number and (r.lost or 0) > 0) then return tostring(r.score) end
+  return ('%d (%d - %d)'):format(r.score, r.score + r.lost, r.lost)
+end
+
+-- A chest, the minimap's, inside text.
+function BL.ChestIcon(size)
+  return ('|A:VignetteLoot:%d:%d:0:0|a'):format(size, size)
 end
 
 -- One diamond per chest, the missing ones dim.
@@ -177,7 +193,7 @@ end
 local function dungeonName(dg) return BL:DungeonName(dg[2], dg[1]) end
 
 local function newText(r)
-  return L['New'] .. ' · ' .. BL.Amount(r.keys, '%d key', '%d keys')
+  return L['New'] .. BL.DOT .. BL.Amount(r.keys, '%d key', '%d keys')
 end
 
 -- The dungeon an activity is for (index in the data): by its activity group, else by name (English
@@ -280,6 +296,11 @@ local function dungeonMode(activityID)
 end
 BL.DungeonMode = dungeonMode
 function BL.MapOfGroup(group) return GROUPS[group] and GROUPS[group][1] end
+-- A keystone map's name, in the addon's language.
+function BL:MapName(map)
+  for _, g in pairs(GROUPS) do if g[1] == map then return self:DungeonName(g[2], map) end end
+  return C_ChallengeMode and C_ChallengeMode.GetMapInfo and C_ChallengeMode.GetMapInfo(map) or nil
+end
 
 -- "CoS +15" (or "+9/10" for a range): the dungeon and the level read from the title, or the
 -- dungeon alone when the title has no level.
@@ -312,7 +333,7 @@ function BL:KeysHover(tooltip, name, dungeon)
   if not self:KeysTooltip(tooltip, name, dungeon, mode) then hover = nil; return end
   hover = { tooltip = tooltip, owner = tooltip:GetOwner(), name = name, dungeon = dungeon, start = start }
   if mode == 'line' then
-    tooltip:AddLine(L['Hold Shift for more'], 0.55, 0.55, 0.6)
+    BL.TipLine(tooltip, L['Hold Shift for more'], 0.55, 0.55, 0.6)
     tooltip:Show()
   end
 end
@@ -333,9 +354,9 @@ local function redraw()
     local lc = ln[2]
     if ln[3] then
       local rc = ln[4]
-      tip:AddDoubleLine(ln[1], ln[3], lc[1], lc[2], lc[3], rc[1], rc[2], rc[3])
+      BL.TipDouble(tip, ln[1], ln[3], lc[1], lc[2], lc[3], rc[1], rc[2], rc[3])
     else
-      tip:AddLine(ln[1], lc[1], lc[2], lc[3], true)
+      BL.TipLine(tip, ln[1], lc[1], lc[2], lc[3], true)
     end
   end
   BL:KeysHover(tip, h.name, h.dungeon)
@@ -355,40 +376,41 @@ function BL:KeysTooltip(tooltip, name, dungeon, mode)
   if not r then return end
   tooltip:AddLine(' ')
   if not r.stars then
-    tooltip:AddLine(newText(r), 0.82, 0.82, 0.86)
+    BL.TipLine(tooltip, newText(r), 0.82, 0.82, 0.86)
     tooltip:Show()
     return
   end
   local full = mode ~= 'line'
   -- Chests rounded the way people say it ("+3 chest player"): the exact average depends on the
   -- groups they get, so the decimals would promise more than they know.
-  -- Colored like item quality: out of time red, +1 white, +2 green, +3 gold (the stars' gold).
-  local CHEST_COLOR = { [0] = 'ff6b6b', 'ffffff', '1eff00', 'ffc94d' }
-  local function chestsText(avg, fmt)
+  -- Colored like item quality: out of time red, +1 green, +2 blue (most people), +3 gold (the stars' gold).
+  local CHEST_COLOR = { [0] = 'ff6b6b', '1ee61a', '4da6ff', 'ffc94d' }
+  local function chestsText(avg)
     local c = math.max(0, math.min(3, math.floor(avg + 0.5)))
-    return ('|cff%s%s|r'):format(CHEST_COLOR[c], c == 0 and L['mostly out of time'] or fmt:format(c))
+    if c == 0 then return ('|cff%s%s|r'):format(CHEST_COLOR[0], L['mostly out of time']) end
+    return (L['Usually: %s']):format(('|cff%s+%d|r %s'):format(CHEST_COLOR[c], c, BL.ChestIcon(22)))
   end
 
   -- The summary. Performance: the stars, how they play now.
-  tooltip:AddDoubleLine(self:StarsText(r.stars, 16), ('%s: %.1f'):format(L[self.KEYS_LABEL], r.stars), 1, 1, 1, 0.92, 0.92, 0.95)
+  BL.TipDouble(tooltip, self:StarsText(r.stars, 16), ('%s: %.1f'):format(L[self.KEYS_LABEL], r.stars), 1, 1, 1, 0.92, 0.92, 0.95)
   -- The season: league and score (and place, in the top league).
   local k = rankOf(r)
   local cr, cg, cb = k.color:match('(%d+):(%d+):(%d+)')
   local league = r.number and (L['%s · Rank #%d']):format(k.name, r.number) or k.name
-  tooltip:AddDoubleLine(league, (L['Score: %d']):format(r.score), cr / 255, cg / 255, cb / 255, cr / 255, cg / 255, cb / 255)
+  BL.TipDouble(tooltip, league, (L['Score: %s']):format(self:ScoreText(r, r == self:Keys(self:MyFullName()))), cr / 255, cg / 255, cb / 255, cr / 255, cg / 255, cb / 255)
   local leagueLine = tooltip:NumLines()
   -- Their last keys: how many they time and their chests. (What the server gets in the same keys,
   -- r.normal, only feeds the stars: rounded it is +2 for nearly everyone.)
-  tooltip:AddLine((L['Last %d keys']):format(math.min(r.keys, WINDOW)), 0.82, 0.82, 0.86)
-  tooltip:AddDoubleLine((L['Timed: %d%%']):format(r.pct), chestsText(r.chests, L['+%d chest player']), 0.92, 0.92, 0.95, 0.92, 0.92, 0.95)
+  BL.TipLine(tooltip, (L['Last %d keys']):format(math.min(r.keys, WINDOW)), 0.82, 0.82, 0.86)
+  BL.TipDouble(tooltip, (L['Timed: %d%%']):format(r.pct), chestsText(r.chests), 0.92, 0.92, 0.95, 0.92, 0.92, 0.95)
   -- The group's dungeon (looking for a group, accepting applicants): their best key in it, under
   -- its own label with the week's affix, which only exists from +10.
   local best = self:KeysBest(r)
   if dungeon and d.dungeons[dungeon] then
     tooltip:AddLine(' ')
     local b = best[dungeon]
-    tooltip:AddDoubleLine(L['Best for this dungeon:'], b and b.level >= 10 and weekText(self:KeysWeek()) or '', 0.82, 0.82, 0.86, 0.92, 0.92, 0.95)
-    tooltip:AddDoubleLine(dungeonName(d.dungeons[dungeon]), self:BestText(b), 0.5, 0.85, 0.98, 1, 1, 1)
+    BL.TipDouble(tooltip, L['Best for this dungeon:'], b and b.level >= 10 and weekText(self:KeysWeek()) or '', 0.82, 0.82, 0.86, 0.92, 0.92, 0.95)
+    BL.TipDouble(tooltip, dungeonName(d.dungeons[dungeon]), self:BestText(b), 0.5, 0.85, 0.98, 1, 1, 1)
   end
   if not full then tooltip:Show(); self:TipFx(tooltip, leagueLine, k); return true end
 
@@ -399,10 +421,10 @@ function BL:KeysTooltip(tooltip, name, dungeon, mode)
     if i ~= dungeon and best[i] and best[i].level >= 10 then high = true end
   end
   local week = high and self:KeysWeek()
-  tooltip:AddDoubleLine(week and L['Best for:'] or L['Best by dungeon'], weekText(week), 0.82, 0.82, 0.86, 0.92, 0.92, 0.95)
+  BL.TipDouble(tooltip, week and L['Best for:'] or L['Best by dungeon'], weekText(week), 0.82, 0.82, 0.86, 0.92, 0.92, 0.95)
   for i, dg in ipairs(d.dungeons) do
     if i ~= dungeon then
-      tooltip:AddDoubleLine(dungeonName(dg), self:BestText(best[i]), 0.79, 0.79, 0.83, 1, 1, 1)
+      BL.TipDouble(tooltip, dungeonName(dg), self:BestText(best[i]), 0.79, 0.79, 0.83, 1, 1, 1)
     end
   end
   tooltip:Show()
@@ -1043,7 +1065,7 @@ local function memberLines(tooltip, resultID)
     for _, m in ipairs(byRole[role]) do
       if first then tooltip:AddLine(' '); first = false end
       local c = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)[m.class]
-      tooltip:AddDoubleLine(m.name, roleIcon(role), c and c.r or 1, c and c.g or 1, c and c.b or 1, 1, 1, 1)
+      BL.TipDouble(tooltip, m.name, roleIcon(role), c and c.r or 1, c and c.g or 1, c and c.b or 1, 1, 1, 1)
     end
   end
 end
@@ -1054,6 +1076,25 @@ local function lightenActivity(entry)
   if r and math.abs(r - g) < 0.02 and math.abs(g - b) < 0.02 and r > 0.3 and r < 0.65 then
     entry.ActivityName:SetTextColor(0.85, 0.85, 0.85)
   end
+end
+
+-- Right after a search the game doesn't know some leaders' names yet, and tells us a moment later.
+-- Until then a keystone row shows its dungeon and level with the name empty, instead of Blizzard's
+-- texts that would change before your eyes. If the name does not come, Blizzard's row stays.
+local NAME_WAIT = 2 -- seconds
+local waiting = {} -- resultID -> when its row was first drawn without a name
+local function waitForName(entry, dungeonName, title)
+  local id = entry.resultID
+  if not waiting[id] then
+    waiting[id] = GetTime()
+    C_Timer.After(NAME_WAIT, function()
+      if entry.resultID == id and entry:IsVisible() then LFGListSearchEntry_Update(entry) end
+    end)
+  end
+  if GetTime() - waiting[id] >= NAME_WAIT then return false end
+  entry.Name:SetText('')
+  entry.ActivityName:SetText(BL:KeyLine(dungeonName, title))
+  return true
 end
 
 local function updateSearchEntry(entry)
@@ -1072,6 +1113,12 @@ local function updateSearchEntry(entry)
   -- Mythic, heroic and normal dungeon groups keep their row; only the dungeon line gets short.
   if BL.settings.keysLFG and MODE_TAG[mode] then
     entry.ActivityName:SetText(('%s  %s'):format(ABBR[dungeonName] or dungeonName, MODE_TAG[mode]))
+  end
+  if leader then
+    waiting[entry.resultID] = nil
+  elseif BL.settings.keysLFG and data() and mode == 'keystone' and waitForName(entry, dungeonName, title) then
+    fs:Hide(); stopFx(entry.blFx)
+    return
   end
   -- Blizzard gives the dungeon line the room the row has for text; the title line gets the same.
   local room = entry.ActivityName:GetWidth() or 0
@@ -1165,8 +1212,23 @@ local function staleWarning()
   end
 end
 
+-- The data also says which version of Vetted is the newest (tools/build_keys.py).
+local function versionNumber(v)
+  local a, b, c = tostring(v or ''):match('^(%d+)%.(%d+)%.(%d+)$')
+  return a and a * 1000000 + b * 1000 + c
+end
+local function versionWarning()
+  local d = data()
+  local mine = GetAddOnMetadata and GetAddOnMetadata(ADDON, 'Version')
+  local have, newest = versionNumber(mine), versionNumber(d and d.latest)
+  if have and newest and newest > have then
+    BL:Print((L['Vetted %s is out and you have %s. Restart WoW to load it; if it stays the same, run "Vetted Updater" in the addon folder.']):format(d.latest, mine))
+  end
+end
+
 function BL:InstallKeys()
   C_Timer.After(8, staleWarning)
+  C_Timer.After(8, versionWarning)
   if type(LFGListSearchPanel_UpdateResultList) == 'function' then
     hooksecurefunc('LFGListSearchPanel_UpdateResultList', filterResults)
   end
@@ -1179,7 +1241,8 @@ function BL:InstallKeys()
   if type(LFGListUtil_SetSearchEntryTooltip) == 'function' then
     hooksecurefunc('LFGListUtil_SetSearchEntryTooltip', function(tooltip, resultID)
       memberLines(tooltip, resultID)
-      if not BL.settings.keysLFG then tooltip:Show(); return end
+      tooltip:Show() -- fits the frame to those lines, also when the leader is not in the data
+      if not BL.settings.keysLFG then return end
       local _, activityID, _, _, _, _, _, _, _, _, _, _, leader = C_LFGList.GetSearchResultInfo(resultID)
       if leader then BL:KeysHover(tooltip, leader, BL:KeysDungeon(activityID)) end
     end)
@@ -1213,7 +1276,7 @@ function BL:InstallKeys()
       GameTooltip:SetOwner(row, 'ANCHOR_RIGHT')
     end
     GameTooltip:SetText(name)
-    for _, l in ipairs(beside and friendLines(name) or {}) do GameTooltip:AddLine(l.text, l.color[1], l.color[2], l.color[3], true) end
+    for _, l in ipairs(beside and friendLines(name) or {}) do BL.TipLine(GameTooltip, l.text, l.color[1], l.color[2], l.color[3], true) end
     BL:KeysHover(GameTooltip, name, nil)
   end
   local function friendLeave(row)
@@ -1271,7 +1334,7 @@ function BL:InstallKeys()
       BL:KeysHover(tooltip, name, nil)
     elseif data() and UnitLevel(unit) == (GetMaxPlayerLevel and GetMaxPlayerLevel() or 110) then
       -- Not in the data: say so, or it looks as if the option did nothing.
-      tooltip:AddLine(L['No Mythic+ keys this season'], 0.82, 0.82, 0.86)
+      BL.TipLine(tooltip, L['No Mythic+ keys this season'], 0.82, 0.82, 0.86)
       tooltip:Show()
     end
   end)

@@ -23,6 +23,8 @@ local MYTHIC_TOGGLES = {
     { header = 'League effects' },
     { key = 'keysNameFx', label = 'On names in Premade Groups', sub = 'Glow, fire and forge, also in the friends list. Off: colors only' },
     { key = 'keysTipFx', label = 'On tooltips', sub = 'The league line glows as names do' },
+    { header = 'After a key' },
+    { key = 'keySummary', label = 'Summary at the end of a key', sub = 'Everyone\'s loot, your gold, the time and the chests' },
     { header = 'Data' },
     { key = 'staleWarn', label = 'Warn when the data is old', sub = 'At login, when it is more than 2 days old' },
   },

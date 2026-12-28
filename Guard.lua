@@ -182,8 +182,8 @@ function BL:TooltipLine(tooltip, name)
   local e = name and self:Get(name)
   if not e or e.status ~= 'active' then return end
   tooltip:AddLine(' ')
-  tooltip:AddLine(RED .. L['On your BlackList'] .. '|r', 1, 1, 1)
-  tooltip:AddLine((L['Since %s · %s']):format(self:DateText(e.addedAt), self:WhereText(e.ctx)), 0.85, 0.85, 0.9, true)
+  BL.TipLine(tooltip, RED .. L['On your BlackList'] .. '|r', 1, 1, 1)
+  BL.TipLine(tooltip, (L['Since %s · %s']):format(self:DateText(e.addedAt), self:WhereText(e.ctx)), 0.85, 0.85, 0.9, true)
   tooltip:Show()
 end
 

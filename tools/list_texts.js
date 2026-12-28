@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const lp = require(process.env.LUAPARSE || 'luaparse');
 const root = path.join(__dirname, '..');
-const code = ['Core', 'Guard', 'Keys', 'Keystone', 'UI', 'Settings', 'Menu'];
+const code = ['Core', 'Guard', 'Keys', 'Keystone', 'UI', 'Settings', 'Menu', 'Summary'];
 const parse = (f, on) => lp.parse(fs.readFileSync(path.join(root, f), 'utf8'), { luaVersion: '5.1', encodingMode: 'none', comments: false, onCreateNode: on });
 const str = n => n && n.type === 'StringLiteral' ? new Function('return ' + n.raw.replace(/\n/g, '\\n'))() : null;
 const texts = new Set(), add = t => { if (t) texts.add(t); };
@@ -37,7 +37,7 @@ for (const f of code) parse(f + '.lua', n => {
   'kicked', 'left', 'offline', 'AFK', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach(add);
 if (process.argv.includes('--list')) { console.log(JSON.stringify([...texts], null, 1)); process.exit(); }
 // Left in English on purpose (players say them so in every language, or they are only numbers).
-const KEEP = new Set(['+%d chest player', 'Tank', 'Healer', 'DPS', 'AFK', '1200 - 1399', '1000 - 1199', '706 - 999', '0 - 705']);
+const KEEP = new Set(['Tank', 'Healer', 'DPS', 'AFK', '1200 - 1399', '1000 - 1199', '706 - 999', '0 - 705']);
 let bad = 0; const marks = s => (s.replace(/%%/g, '').match(/%[+.\d]*[a-z]/g) || []).join(' ');
 for (const f of fs.readdirSync(root).filter(f => /^Locale_\w+\.lua$/.test(f))) {
   const have = {};

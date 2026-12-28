@@ -39,8 +39,12 @@ jobs:
         run: python tools/fetch_leaderboard.py lb
 
       - name: Build Keys.lua
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
+          # The newest release, so the addon can tell players when theirs is old.
+          export VETTED_LATEST="$(gh release view --json tagName --jq .tagName || true)"
           python tools/build_keys.py lb out/Keys.lua
 
       # A broken file must never reach players: the updater checks this too, but stop it here.
